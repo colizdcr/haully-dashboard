@@ -1,0 +1,1615 @@
+<html lang="en"><head></head><body><x-artifact type="html" name="haully-performance-dashboard">
+
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Haully Performance Analytics - Dynamic Dashboard</title>
+    <script src="https://d1hilrkz3ka39e.cloudfront.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://d1hilrkz3ka39e.cloudfront.net/npm/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://d1hilrkz3ka39e.cloudfront.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            --amazon-orange: #FF9900;
+            --amazon-blue: #146EB4;
+            --amazon-dark: #232F3E;
+            --success-green: #067D62;
+            --warning-yellow: #F0B323;
+            --alert-red: #D13212;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+            color: #333;
+        }
+        
+        .dashboard-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 280px;
+            background: var(--amazon-dark);
+            color: white;
+            padding: 24px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            box-shadow: 4px 0 12px rgba(0,0,0,0.1);
+        }
+        
+        .sidebar-header {
+            margin-bottom: 32px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--amazon-orange);
+        }
+        
+        .sidebar-logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--amazon-orange);
+            margin-bottom: 8px;
+        }
+        
+        .sidebar-subtitle {
+            font-size: 12px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .nav-section {
+            margin-bottom: 24px;
+        }
+        
+        .nav-title {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .nav-item {
+            padding: 12px 16px;
+            margin-bottom: 4px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+        }
+        
+        .nav-item:hover {
+            background: rgba(255, 153, 0, 0.1);
+            transform: translateX(4px);
+        }
+        
+        .nav-item.active {
+            background: var(--amazon-orange);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .confidence-badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: auto;
+        }
+        
+        .confidence-high {
+            background: var(--success-green);
+            color: white;
+        }
+        
+        .main-content {
+            margin-left: 280px;
+            flex: 1;
+            padding: 32px;
+            max-height: 100vh;
+            overflow-y: auto;
+        }
+        
+        .header-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 12px;
+            z-index: 50;
+        }
+        
+        .control-btn {
+            padding: 12px 20px;
+            background: white;
+            border: 2px solid var(--amazon-orange);
+            color: var(--amazon-orange);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .control-btn:hover {
+            background: var(--amazon-orange);
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .section {
+            background: white;
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 32px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        
+        .section-header {
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 3px solid var(--amazon-orange);
+        }
+        
+        .section-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .section-subtitle {
+            font-size: 14px;
+            color: #666;
+            margin-top: 4px;
+        }
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        
+        .kpi-card {
+            background: linear-gradient(135deg, #fff 0%, #f9fafb 100%);
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            border-color: var(--amazon-orange);
+        }
+        
+        .kpi-label {
+            font-size: 13px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        .kpi-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+            margin-bottom: 8px;
+        }
+        
+        .kpi-trend {
+            font-size: 13px;
+            color: var(--success-green);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 24px 0;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        
+        .data-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+        
+        .data-table td {
+            padding: 16px;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 14px;
+        }
+        
+        .data-table tr:hover {
+            background: #f9fafb;
+        }
+        
+        .upload-zone {
+            border: 3px dashed var(--amazon-orange);
+            border-radius: 16px;
+            padding: 60px 40px;
+            text-align: center;
+            background: linear-gradient(135deg, #fff5e6 0%, #ffe6cc 100%);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 32px;
+        }
+        
+        .upload-zone:hover {
+            background: linear-gradient(135deg, #ffe6cc 0%, #ffd9b3 100%);
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        
+        .upload-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+            margin-bottom: 8px;
+        }
+        
+        .upload-subtitle {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 24px;
+        }
+        
+        .upload-btn {
+            padding: 14px 32px;
+            background: var(--amazon-orange);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .instructions-box {
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            border: 2px solid var(--amazon-blue);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+        
+        .instructions-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--amazon-blue);
+            margin-bottom: 16px;
+        }
+        
+        .instructions-steps {
+            list-style: none;
+            counter-reset: step-counter;
+        }
+        
+        .instructions-steps li {
+            counter-increment: step-counter;
+            position: relative;
+            padding-left: 48px;
+            margin-bottom: 16px;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        
+        .instructions-steps li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 32px;
+            height: 32px;
+            background: var(--amazon-blue);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .instructions-link {
+            color: var(--amazon-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .insight-card {
+            background: linear-gradient(135deg, #e6f7ff 0%, #d6f0ff 100%);
+            border-left: 4px solid var(--amazon-blue);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+        
+        .rating-star {
+            color: #F0B323;
+            font-size: 16px;
+        }
+        
+        .feedback-critical {
+            color: var(--alert-red);
+            font-weight: 600;
+        }
+
+        .country-card {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .country-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+
+        .country-flag {
+            font-size: 48px;
+        }
+
+        .country-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+        }
+
+        .country-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .country-stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--amazon-orange);
+        }
+
+        .country-stat-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .doc-stats-box {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-left: 4px solid var(--warning-yellow);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 24px 0;
+        }
+
+        .doc-stats-title {
+            font-weight: 600;
+            color: #92400e;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+
+        .doc-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 16px;
+        }
+
+        .doc-stat {
+            text-align: center;
+        }
+
+        .doc-stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+        }
+
+        .doc-stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+
+        .doc-link {
+            color: var(--amazon-blue);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .doc-link:hover {
+            color: var(--amazon-orange);
+            text-decoration: underline;
+        }
+
+        .source-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .source-wiki {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .source-policy {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .file-info {
+            background: white;
+            border: 2px solid var(--success-green);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .file-icon {
+            font-size: 48px;
+        }
+
+        .file-details {
+            flex: 1;
+        }
+
+        .file-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--amazon-dark);
+            margin-bottom: 4px;
+        }
+
+        .file-meta {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .remove-file-btn {
+            padding: 8px 16px;
+            background: var(--alert-red);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .remove-file-btn:hover {
+            background: #b91c1c;
+        }
+    </style>
+
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">🤖 Haully Performance Analytics</div>
+                <div class="sidebar-subtitle" id="dateRangeSubtitle">21/11/2025 - 01/12/2025</div>
+            </div>
+            
+            <nav id="navigationMenu">
+                <div class="nav-section">
+                    <div class="nav-title">Overview</div>
+                    <div class="nav-item" onclick="scrollToSection('executive-summary')">📑 Executive Summary</div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-title">Analytics</div>
+                    <div class="nav-item" onclick="scrollToSection('document-usage')">📚 Document Usage</div>
+                    <div class="nav-item" onclick="scrollToSection('metrics')">📊 Rating Distribution</div>
+                    <div class="nav-item" onclick="scrollToSection('daily-volume')">📈 Daily Volume</div>
+                    <div class="nav-item" onclick="scrollToSection('country-usage')">🌍 Usage by Country</div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-title">Assessment</div>
+                    <div class="nav-item" onclick="scrollToSection('risk-assessment')">⚠️ Risk Assessment</div>
+                </div>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="header-controls" id="headerControls" style="display: flex;">
+                <button class="control-btn" onclick="exportToHTML()">
+                    💾 Export HTML
+                </button>
+            </div>
+            
+            <section class="section" id="upload-section">
+                <div class="section-header">
+                    <div>
+                        <div class="section-title">
+                            📤 Upload Your Data
+                            <span class="confidence-badge confidence-high">Required</span>
+                        </div>
+                        <div class="section-subtitle">Follow the steps below to download and upload your conversation data</div>
+                    </div>
+                </div>
+
+                <div class="instructions-box">
+                    <div class="instructions-title">
+                        📋 How to Download Your Data
+                    </div>
+                    <ol class="instructions-steps">
+                        <li>
+                            Go to <strong>Haully Insight Page</strong>
+                        </li>
+                        <li>
+                            Click the <strong>"Conversation Data"</strong> button to download .CSV file
+                        </li>
+                        <li>
+                            Click <strong>"Choose File"</strong> below and select the downloaded CSV file
+                        </li> 
+<strong>POC:</strong> <a href="https://phonetool.amazon.com/users/colizdcr" target="_blank" class="instructions-link">colizdcr</a>
+
+<strong>💬 Submit Feedback:</strong>
+Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" target="_blank" class="instructions-link">Have suggestions or found an issue?</a>
+
+                    </ol>
+                </div>
+                
+                <div id="uploadZoneContainer" style="display: none;">
+                    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                        <div class="upload-icon">📊</div>
+                        <div class="upload-title">Drop your CSV file here</div>
+                        <div class="upload-subtitle">or click to browse • Supports CSV format • Max 10MB</div>
+                        <button class="upload-btn">Choose File</button>
+                    </div>
+                    <input type="file" id="fileInput" accept=".csv" style="display: none;" onchange="handleFileSelect(event)">
+                </div>
+
+                <div id="fileInfoContainer" style="display: block;">
+                    <div class="file-info">
+                        <div class="file-icon">✅</div>
+                        <div class="file-details">
+                            <div class="file-name" id="fileName">Haully WK47-49.csv</div>
+                            <div class="file-meta" id="fileMeta">Size: 215.55 KB • 104 records loaded</div>
+                        </div>
+                        <button class="remove-file-btn" onclick="removeFile()">Remove File</button>
+                    </div>
+                </div>
+
+                <div class="insight-card">
+                    <div style="font-weight: 600; color: var(--amazon-blue); margin-bottom: 8px;">💡 Expected CSV Format</div>
+                    <div style="font-size: 14px; line-height: 1.6;">
+                        Your CSV should contain columns like: <strong>Creation Date, Rating, User Prompt, Document Titles, Document URIs, Work Location Country, Work Location Building Code, Feedback Root Cause</strong>, etc.
+                    </div>
+                </div>
+            </section>
+
+            <div id="dynamicContent">
+                <section class="section" id="executive-summary">
+                    <div class="section-header">
+                        <div class="section-title">
+                            📑 Executive Summary
+                            <span class="confidence-badge confidence-high">High Confidence</span>
+                        </div>
+                        <div class="section-subtitle">Core insights from Haully AI Assistant performance</div>
+                    </div>
+                    
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-label">Total Conversations</div>
+                            <div class="kpi-value">104</div>
+                            <div class="kpi-trend">↑ Active usage</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Average Rating</div>
+                            <div class="kpi-value">3.8/5.0</div>
+                            <div class="kpi-trend">↑ Strong satisfaction</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">5-Star Responses</div>
+                            <div class="kpi-value">20%</div>
+                            <div class="kpi-trend">↑ High quality</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Countries Served</div>
+                            <div class="kpi-value">3</div>
+                            <div class="kpi-trend">↑ Geographic reach</div>
+                        </div>
+                    </div>
+
+                    <div class="doc-stats-box">
+                        <div class="doc-stats-title">📚 Document Reference Statistics</div>
+                        <div class="doc-stats-grid">
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">111</div>
+                                <div class="doc-stat-label">Unique SOPs/Docs</div>
+                            </div>
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">524</div>
+                                <div class="doc-stat-label">Total References</div>
+                            </div>
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">5.0</div>
+                                <div class="doc-stat-label">Avg Docs/Query</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="section" id="document-usage">
+                    <div class="section-header">
+                        <div class="section-title">
+                            📚 Document Usage Analysis
+                            <span class="confidence-badge confidence-high">High Confidence</span>
+                        </div>
+                        <div class="section-subtitle">Most frequently referenced SOPs and documents</div>
+                    </div>
+                    
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Document Title</th>
+                                <th>Source</th>
+                                <th>Usage Count</th>
+                                <th>% of Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+                <tr>
+                    <td><strong>#1</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/701832/publication#2" target="_blank" class="doc-link">Octopus Calls: Tool User guide</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>32</td>
+                    <td>6.1%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#2</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/696747/publication#1" target="_blank" class="doc-link">CST Paragon Case Handling</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>28</td>
+                    <td>5.3%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#3</strong></td>
+                    <td><a href="https://w.amazon.com/bin/view/Amazon_freight_eu_ops/AI_Lighthouse" target="_blank" class="doc-link">AFOPS AI hub</a></td>
+                    <td><span class="source-badge source-wiki">Wiki</span></td>
+                    <td>27</td>
+                    <td>5.2%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#4</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/687485/publication#1" target="_blank" class="doc-link">Proactive Redirections and Pull-ins</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>23</td>
+                    <td>4.4%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#5</strong></td>
+                    <td><a href="https://w.amazon.com/bin/view/Amazon_freight_eu_ops" target="_blank" class="doc-link">Amazon Freight Operations Homepage</a></td>
+                    <td><span class="source-badge source-wiki">Wiki</span></td>
+                    <td>22</td>
+                    <td>4.2%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#6</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/684173/publication#1" target="_blank" class="doc-link">AWS Connect: Tool User guide</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>20</td>
+                    <td>3.8%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#7</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/695324/publication#1" target="_blank" class="doc-link">Rescheduling Orders</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>16</td>
+                    <td>3.1%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#8</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/694764/publication#1" target="_blank" class="doc-link">BCT Case Transfer and Escalation Process</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>16</td>
+                    <td>3.1%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#9</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/691839/publication#1" target="_blank" class="doc-link">Paragon: Case Handling Standards</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>14</td>
+                    <td>2.7%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#10</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/694730/publication#1" target="_blank" class="doc-link">FTL Fixed Slot Management and Fixed Slot R4S Audit</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>13</td>
+                    <td>2.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#11</strong></td>
+                    <td><a href="https://w.amazon.com/bin/view/Amazon_freight_eu_ops/CST" target="_blank" class="doc-link">Customer Success Team (CST)</a></td>
+                    <td><span class="source-badge source-wiki">Wiki</span></td>
+                    <td>13</td>
+                    <td>2.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#12</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/675147/publication#1" target="_blank" class="doc-link">Migrating SOPs from START to Policy 2.0</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>11</td>
+                    <td>2.1%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#13</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/715531/publication#1" target="_blank" class="doc-link">Haully: Tool User guide</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>11</td>
+                    <td>2.1%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#14</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/691577/publication#1" target="_blank" class="doc-link">Amazon Freight Sea Lanes Policy</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>9</td>
+                    <td>1.7%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#15</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/705086/publication#1" target="_blank" class="doc-link">Manual Sourcing High Risk lanes SOP</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>9</td>
+                    <td>1.7%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#16</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/711530/publication#1" target="_blank" class="doc-link">Publishing in Policy 2.0 SOP</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>8</td>
+                    <td>1.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#17</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/666937/publication#2" target="_blank" class="doc-link">AF Policy 2.0 Authors SOP Template - v2</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>8</td>
+                    <td>1.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#18</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/691952/publication#1" target="_blank" class="doc-link">Cases-to-Calls: Best Practices</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>8</td>
+                    <td>1.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#19</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/695297/publication#2" target="_blank" class="doc-link">Attaching Multiple VRIDs to Orders on SMC</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>8</td>
+                    <td>1.5%</td>
+                </tr>
+            
+                <tr>
+                    <td><strong>#20</strong></td>
+                    <td><a href="https://policy.a2z.com/docs/693131/publication#6" target="_blank" class="doc-link">No Call No Show (NCNS) SOP</a></td>
+                    <td><span class="source-badge source-policy">Policy 2.0</span></td>
+                    <td>7</td>
+                    <td>1.3%</td>
+                </tr>
+            
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="section" id="metrics">
+                    <div class="section-header">
+                        <div class="section-title">📊 Rating Distribution</div>
+                        <div class="section-subtitle">Performance quality breakdown</div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="metricsChart" style="display: block; box-sizing: border-box; height: 400px; width: 1006px;" width="1006" height="400"></canvas>
+                    </div>
+                </section>
+
+                <section class="section" id="daily-volume">
+                    <div class="section-header">
+                        <div class="section-title">📈 Daily Message Volume</div>
+                        <div class="section-subtitle">Conversation activity over time</div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="dailyVolumeChart" style="display: block; box-sizing: border-box; height: 400px; width: 1006px;" width="1006" height="400"></canvas>
+                    </div>
+                </section>
+
+                <section class="section" id="country-usage">
+                    <div class="section-header">
+                        <div class="section-title">🌍 Usage by Country</div>
+                        <div class="section-subtitle">Geographic distribution</div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 24px;">
+                        
+                    <div class="country-card">
+                        <div class="country-flag">🇬🇧</div>
+                        <div style="flex: 1;">
+                            <div class="country-name">United Kingdom</div>
+                            <div class="country-stats">
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">101</div>
+                                    <div class="country-stat-label">Conversations</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">3.8</div>
+                                    <div class="country-stat-label">Avg Rating</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">97%</div>
+                                    <div class="country-stat-label">Share</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                
+                    <div class="country-card">
+                        <div class="country-flag">🇨🇿</div>
+                        <div style="flex: 1;">
+                            <div class="country-name">Czech Republic</div>
+                            <div class="country-stats">
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">2</div>
+                                    <div class="country-stat-label">Conversations</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">5.0</div>
+                                    <div class="country-stat-label">Avg Rating</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">2%</div>
+                                    <div class="country-stat-label">Share</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                
+                    <div class="country-card">
+                        <div class="country-flag">🇪🇸</div>
+                        <div style="flex: 1;">
+                            <div class="country-name">Spain</div>
+                            <div class="country-stats">
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">1</div>
+                                    <div class="country-stat-label">Conversations</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">0</div>
+                                    <div class="country-stat-label">Avg Rating</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">1%</div>
+                                    <div class="country-stat-label">Share</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                
+                    </div>
+                </section>
+
+                <section class="section" id="risk-assessment">
+                    <div class="section-header">
+                        <div class="section-title">⚠️ Risk Assessment - Low Rated Interactions</div>
+                        <div class="section-subtitle">Conversations requiring attention (1-2 star ratings)</div>
+                    </div>
+                    
+                    
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Query</th>
+                                    <th>Rating</th>
+                                    <th>Feedback</th>
+                                    <th>Location</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                    <tr>
+                        <td>2025-11-26</td>
+                        <td style="max-width: 400px;">what files do you have access to on amazon freight sharepoint?</td>
+                        <td><span class="rating-star">2 ★★☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incomplete answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">Number of Orders  PES  OTPU OTD  POD within 24h Overalpushout=2d Flag OTLordersflag MarginNWB Revenueeur  can you find the abbreviations and definition for the above please</td>
+                        <td><span class="rating-star">2 ★★☆☆☆</span></td>
+                        <td><span class="feedback-critical">Question not answered</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">customer success team what do the different severity on cases mean?</td>
+                        <td><span class="rating-star">1 ★☆☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incomplete answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">Can you list the FMC Cancellation Reason Codes</td>
+                        <td><span class="rating-star">1 ★☆☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incomplete answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">what's the sim?</td>
+                        <td><span class="rating-star">1 ★☆☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incorrect answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">How many shippers does CST have</td>
+                        <td><span class="rating-star">1 ★☆☆☆☆</span></td>
+                        <td><span class="feedback-critical">Question not answered</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">Do you have access to cst source of truth</td>
+                        <td><span class="rating-star">2 ★★☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incomplete answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-27</td>
+                        <td style="max-width: 400px;">what to do for rail runs, where the trailer is not on the train</td>
+                        <td><span class="rating-star">2 ★★☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incomplete answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                    <tr>
+                        <td>2025-11-29</td>
+                        <td style="max-width: 400px;">what is the winner of 2025 F1</td>
+                        <td><span class="rating-star">1 ★☆☆☆☆</span></td>
+                        <td><span class="feedback-critical">Incorrect answer</span></td>
+                        <td>GBR - BHX2</td>
+                    </tr>
+                
+                            </tbody>
+                        </table>
+                    
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let globalData = null;
+        let allCharts = {};
+
+        window.addEventListener('load', function() {
+            const uploadZone = document.getElementById('uploadZone');
+            
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.style.background = 'linear-gradient(135deg, #ffd9b3 0%, #ffcc99 100%)';
+            });
+            
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.style.background = 'linear-gradient(135deg, #fff5e6 0%, #ffe6cc 100%)';
+            });
+            
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.style.background = 'linear-gradient(135deg, #fff5e6 0%, #ffe6cc 100%)';
+                const files = e.dataTransfer.files;
+                if (files.length > 0) handleFile(files[0]);
+            });
+        });
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) handleFile(file);
+        }
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.csv')) {
+                alert('Please upload a CSV file');
+                return;
+            }
+
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileMeta').textContent = `Size: ${(file.size / 1024).toFixed(2)} KB • Processing...`;
+            document.getElementById('uploadZoneContainer').style.display = 'none';
+            document.getElementById('fileInfoContainer').style.display = 'block';
+
+            Papa.parse(file, {
+                header: true,
+                complete: function(results) {
+                    globalData = results.data.filter(row => row['Creation Date']);
+                    document.getElementById('fileMeta').textContent = `Size: ${(file.size / 1024).toFixed(2)} KB • ${globalData.length} records loaded`;
+                    processData(globalData);
+                },
+                error: function(error) {
+                    alert('Error parsing CSV: ' + error.message);
+                    removeFile();
+                }
+            });
+        }
+
+        function removeFile() {
+            globalData = null;
+            document.getElementById('uploadZoneContainer').style.display = 'block';
+            document.getElementById('fileInfoContainer').style.display = 'none';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('dynamicContent').innerHTML = '';
+            document.getElementById('headerControls').style.display = 'none';
+            document.getElementById('dateRangeSubtitle').textContent = 'Upload data to begin';
+            
+            document.getElementById('navigationMenu').innerHTML = `
+                <div class="nav-section">
+                    <div class="nav-title">Get Started</div>
+                    <div class="nav-item active" onclick="scrollToSection('upload-section')">
+                        📤 Upload Data
+                        <span class="confidence-badge confidence-high">Start</span>
+                    </div>
+                </div>
+            `;
+
+            Object.values(allCharts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+            allCharts = {};
+        }
+
+        function processData(data) {
+            const dates = data.map(row => new Date(row['Creation Date'])).filter(d => !isNaN(d));
+            const minDate = new Date(Math.min(...dates));
+            const maxDate = new Date(Math.max(...dates));
+            
+            const formatDate = (date) => {
+                const day = String(date.getDate()).padStart(2, '0');
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const year = date.getFullYear();
+                return `${day}/${month}/${year}`;
+            };
+
+            document.getElementById('dateRangeSubtitle').textContent = `${formatDate(minDate)} - ${formatDate(maxDate)}`;
+
+            const analytics = calculateAnalytics(data);
+            generateDashboard(analytics);
+            document.getElementById('headerControls').style.display = 'flex';
+            updateNavigation();
+        }
+
+        function calculateAnalytics(data) {
+            const totalConversations = data.length;
+            const ratings = data.map(row => parseFloat(row['Rating'])).filter(r => !isNaN(r));
+            const avgRating = ratings.length > 0 ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : 0;
+            
+            const ratingCounts = {
+                5: ratings.filter(r => r === 5).length,
+                4: ratings.filter(r => r === 4).length,
+                3: ratings.filter(r => r === 3).length,
+                2: ratings.filter(r => r === 2).length,
+                1: ratings.filter(r => r === 1).length
+            };
+
+            const fiveStarPercentage = totalConversations > 0 ? Math.round((ratingCounts[5] / totalConversations) * 100) : 0;
+
+            // Country analysis
+            const countryData = {};
+            data.forEach(row => {
+                const country = row['Work Location Country'];
+                if (country) {
+                    if (!countryData[country]) {
+                        countryData[country] = { count: 0, ratings: [] };
+                    }
+                    countryData[country].count++;
+                    const rating = parseFloat(row['Rating']);
+                    if (!isNaN(rating)) countryData[country].ratings.push(rating);
+                }
+            });
+
+            Object.keys(countryData).forEach(country => {
+                const ratings = countryData[country].ratings;
+                countryData[country].avgRating = ratings.length > 0 
+                    ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) 
+                    : 0;
+                countryData[country].percentage = Math.round((countryData[country].count / totalConversations) * 100);
+            });
+
+            // Daily volume
+            const dailyVolume = {};
+            data.forEach(row => {
+                const dateStr = row['Creation Date'];
+                if (dateStr) {
+                    const date = new Date(dateStr);
+                    if (!isNaN(date)) {
+                        const dateKey = date.toISOString().split('T')[0];
+                        dailyVolume[dateKey] = (dailyVolume[dateKey] || 0) + 1;
+                    }
+                }
+            });
+
+            // Low rated interactions
+            const lowRatedInteractions = data
+                .filter(row => {
+                    const rating = parseFloat(row['Rating']);
+                    return !isNaN(rating) && rating <= 2;
+                })
+                .map(row => ({
+                    date: row['Creation Date'],
+                    query: row['User Prompt'] || 'N/A',
+                    rating: parseFloat(row['Rating']),
+                    feedback: row['Feedback Root Cause'] || row['Free Text Rating'] || 'No feedback provided',
+                    location: `${row['Work Location Country'] || 'N/A'} - ${row['Work Location Building Code'] || 'N/A'}`
+                }));
+
+            // Document analysis from Document Titles and Document URIs columns
+            const documentMap = {};
+            let totalDocReferences = 0;
+            
+            data.forEach(row => {
+                const docTitles = row['Document Titles'];
+                const docURIs = row['Document URIs'];
+                
+                if (docTitles && docTitles.trim() && docURIs && docURIs.trim()) {
+                    const titles = docTitles.split('|').map(d => d.trim()).filter(d => d);
+                    const uris = docURIs.split('|').map(d => d.trim()).filter(d => d);
+                    
+                    titles.forEach((title, index) => {
+                        const uri = uris[index] || '';
+                        if (!documentMap[title]) {
+                            documentMap[title] = {
+                                count: 0,
+                                uri: uri,
+                                source: uri.includes('w.amazon.com') ? 'Wiki' : 'Policy 2.0'
+                            };
+                        }
+                        documentMap[title].count++;
+                        totalDocReferences++;
+                    });
+                }
+            });
+
+            const uniqueDocuments = Object.keys(documentMap).length;
+            const avgDocsPerQuery = totalConversations > 0 ? (totalDocReferences / totalConversations).toFixed(1) : 0;
+
+            // Sort documents by usage count and get top 20
+            const topDocuments = Object.entries(documentMap)
+                .sort((a, b) => b[1].count - a[1].count)
+                .slice(0, 20)
+                .map(([title, data], index) => ({
+                    rank: index + 1,
+                    title: title,
+                    uri: data.uri,
+                    source: data.source,
+                    count: data.count,
+                    percentage: ((data.count / totalDocReferences) * 100).toFixed(1)
+                }));
+
+            return {
+                totalConversations,
+                avgRating,
+                ratingCounts,
+                fiveStarPercentage,
+                countryData,
+                uniqueCountries: Object.keys(countryData).length,
+                dailyVolume,
+                lowRatedInteractions,
+                uniqueDocuments,
+                totalDocReferences,
+                avgDocsPerQuery,
+                topDocuments
+            };
+        }
+
+        function generateDashboard(analytics) {
+            const content = `
+                <section class="section" id="executive-summary">
+                    <div class="section-header">
+                        <div class="section-title">
+                            📑 Executive Summary
+                            <span class="confidence-badge confidence-high">High Confidence</span>
+                        </div>
+                        <div class="section-subtitle">Core insights from Haully AI Assistant performance</div>
+                    </div>
+                    
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-label">Total Conversations</div>
+                            <div class="kpi-value">${analytics.totalConversations}</div>
+                            <div class="kpi-trend">↑ Active usage</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Average Rating</div>
+                            <div class="kpi-value">${analytics.avgRating}/5.0</div>
+                            <div class="kpi-trend">↑ Strong satisfaction</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">5-Star Responses</div>
+                            <div class="kpi-value">${analytics.fiveStarPercentage}%</div>
+                            <div class="kpi-trend">↑ High quality</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Countries Served</div>
+                            <div class="kpi-value">${analytics.uniqueCountries}</div>
+                            <div class="kpi-trend">↑ Geographic reach</div>
+                        </div>
+                    </div>
+
+                    <div class="doc-stats-box">
+                        <div class="doc-stats-title">📚 Document Reference Statistics</div>
+                        <div class="doc-stats-grid">
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">${analytics.uniqueDocuments}</div>
+                                <div class="doc-stat-label">Unique SOPs/Docs</div>
+                            </div>
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">${analytics.totalDocReferences}</div>
+                                <div class="doc-stat-label">Total References</div>
+                            </div>
+                            <div class="doc-stat">
+                                <div class="doc-stat-value">${analytics.avgDocsPerQuery}</div>
+                                <div class="doc-stat-label">Avg Docs/Query</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="section" id="document-usage">
+                    <div class="section-header">
+                        <div class="section-title">
+                            📚 Document Usage Analysis
+                            <span class="confidence-badge confidence-high">High Confidence</span>
+                        </div>
+                        <div class="section-subtitle">Most frequently referenced SOPs and documents</div>
+                    </div>
+                    
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Document Title</th>
+                                <th>Source</th>
+                                <th>Usage Count</th>
+                                <th>% of Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${generateDocumentRows(analytics.topDocuments)}
+                        </tbody>
+                    </table>
+                </section>
+
+                <section class="section" id="metrics">
+                    <div class="section-header">
+                        <div class="section-title">📊 Rating Distribution</div>
+                        <div class="section-subtitle">Performance quality breakdown</div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="metricsChart"></canvas>
+                    </div>
+                </section>
+
+                <section class="section" id="daily-volume">
+                    <div class="section-header">
+                        <div class="section-title">📈 Daily Message Volume</div>
+                        <div class="section-subtitle">Conversation activity over time</div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="dailyVolumeChart"></canvas>
+                    </div>
+                </section>
+
+                <section class="section" id="country-usage">
+                    <div class="section-header">
+                        <div class="section-title">🌍 Usage by Country</div>
+                        <div class="section-subtitle">Geographic distribution</div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 24px;">
+                        ${generateCountryCards(analytics.countryData)}
+                    </div>
+                </section>
+
+                <section class="section" id="risk-assessment">
+                    <div class="section-header">
+                        <div class="section-title">⚠️ Risk Assessment - Low Rated Interactions</div>
+                        <div class="section-subtitle">Conversations requiring attention (1-2 star ratings)</div>
+                    </div>
+                    
+                    ${analytics.lowRatedInteractions.length > 0 ? `
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Query</th>
+                                    <th>Rating</th>
+                                    <th>Feedback</th>
+                                    <th>Location</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${generateLowRatedRows(analytics.lowRatedInteractions)}
+                            </tbody>
+                        </table>
+                    ` : `
+                        <div class="insight-card" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);">
+                            <div style="font-weight: 600; color: var(--success-green);">✅ Excellent Performance</div>
+                            <div style="font-size: 14px; margin-top: 8px;">No low-rated interactions found!</div>
+                        </div>
+                    `}
+                </section>
+            `;
+
+            document.getElementById('dynamicContent').innerHTML = content;
+
+            setTimeout(() => {
+                createMetricsChart(analytics.ratingCounts, analytics.totalConversations);
+                createDailyVolumeChart(analytics.dailyVolume);
+            }, 500);
+        }
+
+        function generateDocumentRows(topDocuments) {
+            return topDocuments.map(doc => `
+                <tr>
+                    <td><strong>#${doc.rank}</strong></td>
+                    <td><a href="${doc.uri}" target="_blank" class="doc-link">${doc.title}</a></td>
+                    <td><span class="source-badge ${doc.source === 'Wiki' ? 'source-wiki' : 'source-policy'}">${doc.source}</span></td>
+                    <td>${doc.count}</td>
+                    <td>${doc.percentage}%</td>
+                </tr>
+            `).join('');
+        }
+
+        function generateCountryCards(countryData) {
+            const flags = { 'GBR': '🇬🇧', 'ESP': '🇪🇸', 'CZE': '🇨🇿' };
+            const names = { 'GBR': 'United Kingdom', 'ESP': 'Spain', 'CZE': 'Czech Republic' };
+
+            return Object.entries(countryData)
+                .sort((a, b) => b[1].count - a[1].count)
+                .map(([code, data]) => `
+                    <div class="country-card">
+                        <div class="country-flag">${flags[code] || '🌍'}</div>
+                        <div style="flex: 1;">
+                            <div class="country-name">${names[code] || code}</div>
+                            <div class="country-stats">
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">${data.count}</div>
+                                    <div class="country-stat-label">Conversations</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">${data.avgRating}</div>
+                                    <div class="country-stat-label">Avg Rating</div>
+                                </div>
+                                <div style="text-align: center;">
+                                    <div class="country-stat-value">${data.percentage}%</div>
+                                    <div class="country-stat-label">Share</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function generateLowRatedRows(interactions) {
+            return interactions.map(interaction => {
+                const stars = '★'.repeat(Math.floor(interaction.rating));
+                const emptyStars = '☆'.repeat(5 - Math.floor(interaction.rating));
+                return `
+                    <tr>
+                        <td>${interaction.date}</td>
+                        <td style="max-width: 400px;">${interaction.query}</td>
+                        <td><span class="rating-star">${interaction.rating} ${stars}${emptyStars}</span></td>
+                        <td><span class="feedback-critical">${interaction.feedback}</span></td>
+                        <td>${interaction.location}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function createMetricsChart(ratingCounts, total) {
+            const ctx = document.getElementById('metricsChart').getContext('2d');
+            if (allCharts.metricsChart) allCharts.metricsChart.destroy();
+
+            allCharts.metricsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['5 Stars', '4 Stars', '3 Stars', '2 Stars', '1 Star'],
+                    datasets: [{
+                        data: [ratingCounts[5], ratingCounts[4], ratingCounts[3], ratingCounts[2], ratingCounts[1]],
+                        backgroundColor: ['#0d9488', '#14b8a6', '#FFB347', '#FF9900', '#D13212'],
+                        borderColor: '#fff',
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 20, font: { size: 13, weight: 'bold' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.parsed;
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return `${context.label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                },
+                plugins: [{
+                    id: 'centerText',
+                    beforeDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        const centerX = (chart.chartArea.left + chart.chartArea.right) / 2;
+                        const centerY = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+                        
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.font = '14px sans-serif';
+                        ctx.fillStyle = '#666';
+                        ctx.fillText('Total Ratings', centerX, centerY - 15);
+                        
+                        ctx.font = 'bold 32px sans-serif';
+                        ctx.fillStyle = '#232F3E';
+                        ctx.fillText(total, centerX, centerY + 15);
+                    }
+                }]
+            });
+        }
+
+        function createDailyVolumeChart(dailyVolume) {
+            const ctx = document.getElementById('dailyVolumeChart').getContext('2d');
+            if (allCharts.dailyVolumeChart) allCharts.dailyVolumeChart.destroy();
+
+            const sortedDates = Object.keys(dailyVolume).sort((a, b) => new Date(a) - new Date(b));
+            const volumes = sortedDates.map(date => dailyVolume[date]);
+
+            const formattedDates = sortedDates.map(date => {
+                const d = new Date(date);
+                return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+            });
+
+            allCharts.dailyVolumeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: formattedDates,
+                    datasets: [{
+                        label: 'Messages',
+                        data: volumes,
+                        backgroundColor: '#FFC470',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Number of Messages' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Date' },
+                            ticks: { maxRotation: 45, minRotation: 45 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateNavigation() {
+            document.getElementById('navigationMenu').innerHTML = `
+                <div class="nav-section">
+                    <div class="nav-title">Overview</div>
+                    <div class="nav-item" onclick="scrollToSection('executive-summary')">📑 Executive Summary</div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-title">Analytics</div>
+                    <div class="nav-item" onclick="scrollToSection('document-usage')">📚 Document Usage</div>
+                    <div class="nav-item" onclick="scrollToSection('metrics')">📊 Rating Distribution</div>
+                    <div class="nav-item" onclick="scrollToSection('daily-volume')">📈 Daily Volume</div>
+                    <div class="nav-item" onclick="scrollToSection('country-usage')">🌍 Usage by Country</div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-title">Assessment</div>
+                    <div class="nav-item" onclick="scrollToSection('risk-assessment')">⚠️ Risk Assessment</div>
+                </div>
+            `;
+        }
+
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function exportToHTML() {
+            const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'haully-analytics.html';
+            a.click();
+        }
+    </script>
+
+
+</x-artifact></body><contextsearch-widgets id="contextsearch-widgets" style="--cs-zoom: 1; --cs-scale: calc( 1 / var(--cs-zoom,1) * var(--cs-custom-scale,1));"></contextsearch-widgets></html>
