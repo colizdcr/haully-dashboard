@@ -1,7 +1,4 @@
-<html lang="en"><head></head><body><x-artifact type="html" name="haully-performance-dashboard">
-
-
-
+<html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Haully Performance Analytics - Dynamic Dashboard</title>
@@ -221,6 +218,13 @@
             color: var(--success-green);
         }
         
+        .kpi-context {
+            font-size: 11px;
+            color: #888;
+            margin-top: 4px;
+            font-style: italic;
+        }
+        
         .chart-container {
             position: relative;
             height: 400px;
@@ -366,7 +370,7 @@
             color: var(--alert-red);
             font-weight: 600;
         }
-
+        
         .country-card {
             background: white;
             border: 2px solid #e5e7eb;
@@ -528,8 +532,8 @@
             background: #b91c1c;
         }
     </style>
-
-
+</head>
+<body>
     <div class="dashboard-container">
         <aside class="sidebar">
             <div class="sidebar-header">
@@ -587,12 +591,13 @@
                         </li>
                         <li>
                             Click <strong>"Choose File"</strong> below and select the downloaded CSV file
-                        </li> 
-<strong>POC:</strong> <a href="https://phonetool.amazon.com/users/colizdcr" target="_blank" class="instructions-link">colizdcr</a>
-
-<strong>💬 Submit Feedback:</strong>
-Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" target="_blank" class="instructions-link">Have suggestions or found an issue?</a>
-
+                        </li>
+                        <li>
+                            <strong>POC:</strong> <a href="https://phonetool.amazon.com/users/colizdcr" target="_blank" class="instructions-link">colizdcr</a>
+                            <br><br>
+                            <strong>💬 Submit Feedback:</strong>
+                            Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" target="_blank" class="instructions-link">Have suggestions or found an issue?</a>
+                        </li>
                     </ol>
                 </div>
                 
@@ -620,7 +625,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                 <div class="insight-card">
                     <div style="font-weight: 600; color: var(--amazon-blue); margin-bottom: 8px;">💡 Expected CSV Format</div>
                     <div style="font-size: 14px; line-height: 1.6;">
-                        Your CSV should contain columns like: <strong>Creation Date, Rating, User Prompt, Document Titles, Document URIs, Work Location Country, Work Location Building Code, Feedback Root Cause</strong>, etc.
+                        Your CSV should contain columns like: <strong>Creation Date, Rating, Rating Type, User Prompt, Document Titles, Document URIs, Work Location Country, Work Location Building Code, Feedback Root Cause</strong>, etc.
                     </div>
                 </div>
             </section>
@@ -640,16 +645,19 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                             <div class="kpi-label">Total Conversations</div>
                             <div class="kpi-value">104</div>
                             <div class="kpi-trend">↑ Active usage</div>
+                            <div class="kpi-context">39 received ratings</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">Average Rating</div>
                             <div class="kpi-value">3.8/5.0</div>
                             <div class="kpi-trend">↑ Strong satisfaction</div>
+                            <div class="kpi-context">From 39 rated responses</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">5-Star Responses</div>
-                            <div class="kpi-value">20%</div>
+                            <div class="kpi-value">54%</div>
                             <div class="kpi-trend">↑ High quality</div>
+                            <div class="kpi-context">21 of 39 rated responses</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">Countries Served</div>
@@ -865,10 +873,10 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                 <section class="section" id="metrics">
                     <div class="section-header">
                         <div class="section-title">📊 Rating Distribution</div>
-                        <div class="section-subtitle">Performance quality breakdown</div>
+                        <div class="section-subtitle">Performance quality breakdown (rated responses only)</div>
                     </div>
                     <div class="chart-container">
-                        <canvas id="metricsChart" style="display: block; box-sizing: border-box; height: 400px; width: 1006px;" width="1006" height="400"></canvas>
+                        <canvas id="metricsChart" style="display: block; box-sizing: border-box; height: 400px; width: 857px;" width="857" height="400"></canvas>
                     </div>
                 </section>
 
@@ -878,7 +886,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                         <div class="section-subtitle">Conversation activity over time</div>
                     </div>
                     <div class="chart-container">
-                        <canvas id="dailyVolumeChart" style="display: block; box-sizing: border-box; height: 400px; width: 1006px;" width="1006" height="400"></canvas>
+                        <canvas id="dailyVolumeChart" style="display: block; box-sizing: border-box; height: 400px; width: 857px;" width="857" height="400"></canvas>
                     </div>
                 </section>
 
@@ -1155,9 +1163,20 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
 
         function calculateAnalytics(data) {
             const totalConversations = data.length;
-            const ratings = data.map(row => parseFloat(row['Rating'])).filter(r => !isNaN(r));
+            
+            // Filter for rated responses only (where Rating Type is not blank)
+            const ratedResponses = data.filter(row => {
+                const ratingType = row['Rating Type'];
+                return ratingType && ratingType.trim() !== '';
+            });
+            
+            const totalRatedResponses = ratedResponses.length;
+            
+            // Get ratings from rated responses only
+            const ratings = ratedResponses.map(row => parseFloat(row['Rating'])).filter(r => !isNaN(r));
             const avgRating = ratings.length > 0 ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : 0;
             
+            // Count ratings from rated responses only
             const ratingCounts = {
                 5: ratings.filter(r => r === 5).length,
                 4: ratings.filter(r => r === 4).length,
@@ -1166,7 +1185,8 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                 1: ratings.filter(r => r === 1).length
             };
 
-            const fiveStarPercentage = totalConversations > 0 ? Math.round((ratingCounts[5] / totalConversations) * 100) : 0;
+            // Calculate 5-star percentage from rated responses only
+            const fiveStarPercentage = totalRatedResponses > 0 ? Math.round((ratingCounts[5] / totalRatedResponses) * 100) : 0;
 
             // Country analysis
             const countryData = {};
@@ -1262,6 +1282,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
 
             return {
                 totalConversations,
+                totalRatedResponses,
                 avgRating,
                 ratingCounts,
                 fiveStarPercentage,
@@ -1292,16 +1313,19 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                             <div class="kpi-label">Total Conversations</div>
                             <div class="kpi-value">${analytics.totalConversations}</div>
                             <div class="kpi-trend">↑ Active usage</div>
+                            <div class="kpi-context">${analytics.totalRatedResponses} received ratings</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">Average Rating</div>
                             <div class="kpi-value">${analytics.avgRating}/5.0</div>
                             <div class="kpi-trend">↑ Strong satisfaction</div>
+                            <div class="kpi-context">From ${analytics.totalRatedResponses} rated responses</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">5-Star Responses</div>
                             <div class="kpi-value">${analytics.fiveStarPercentage}%</div>
                             <div class="kpi-trend">↑ High quality</div>
+                            <div class="kpi-context">${analytics.ratingCounts[5]} of ${analytics.totalRatedResponses} rated responses</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-label">Countries Served</div>
@@ -1357,7 +1381,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                 <section class="section" id="metrics">
                     <div class="section-header">
                         <div class="section-title">📊 Rating Distribution</div>
-                        <div class="section-subtitle">Performance quality breakdown</div>
+                        <div class="section-subtitle">Performance quality breakdown (rated responses only)</div>
                     </div>
                     <div class="chart-container">
                         <canvas id="metricsChart"></canvas>
@@ -1417,7 +1441,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
             document.getElementById('dynamicContent').innerHTML = content;
 
             setTimeout(() => {
-                createMetricsChart(analytics.ratingCounts, analytics.totalConversations);
+                createMetricsChart(analytics.ratingCounts, analytics.totalRatedResponses);
                 createDailyVolumeChart(analytics.dailyVolume);
             }, 500);
         }
@@ -1526,7 +1550,7 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
                         ctx.textBaseline = 'middle';
                         ctx.font = '14px sans-serif';
                         ctx.fillStyle = '#666';
-                        ctx.fillText('Total Ratings', centerX, centerY - 15);
+                        ctx.fillText('Rated Responses', centerX, centerY - 15);
                         
                         ctx.font = 'bold 32px sans-serif';
                         ctx.fillStyle = '#232F3E';
@@ -1611,5 +1635,4 @@ Go to: <a href="https://chatops.aces.amazon.dev/experts/admin/insights/k1bw1q" t
         }
     </script>
 
-
-</x-artifact></body><contextsearch-widgets id="contextsearch-widgets" style="--cs-zoom: 1; --cs-scale: calc( 1 / var(--cs-zoom,1) * var(--cs-custom-scale,1));"></contextsearch-widgets></html>
+</body><contextsearch-widgets id="contextsearch-widgets" style="--cs-zoom: 1; --cs-scale: calc( 1 / var(--cs-zoom,1) * var(--cs-custom-scale,1));"></contextsearch-widgets></html>
